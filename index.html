@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alpfee Apartments - Digitaler Concierge</title>
+    <!-- Importiert das kostenlose Google Gemini SDK direkt über das Web -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/generative-ai": "https://esm.run/@google/generative-ai"
+        }
+      }
+    </script>
+    <style>
+        :root {
+            --primary-color: #4a5d4e; /* Alpines Salbeigrün */
+            --secondary-color: #2c3530; /* Dunkles Anthrazit/Tannengrün */
+            --bg-light: #f9f8f6; /* Sanftes Natur-Weiß */
+            --text-dark: #333333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef1f0;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Demo-Hintergrund, um zu zeigen wie es auf der Webseite aussieht */
+        .demo-bg {
+            padding: 50px;
+            text-align: center;
+            color: var(--secondary-color);
+        }
+
+        /* Chat-Button unten rechts */
+        #chat-button {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        #chat-button:hover {
+            transform: scale(1.1);
+        }
+
+        /* Das Chat-Fenster */
+        #chat-window {
+            position: fixed;
+            bottom: 100px;
+            right: 25px;
+            width: 370px;
+            max-width: 90%;
+            height: 500px;
+            background-color: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+            display: none; /* Am Anfang unsichtbar */
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 1000;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        /* Chat Header */
+        .chat-header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px 20px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header .subtitle {
+            font-size: 12px;
+            font-weight: normal;
+            display: block;
+            opacity: 0.8;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        /* Nachrichten-Bereich */
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: var(--bg-light);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message.bot {
+            background-color: white;
+            color: var(--text-dark);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+
+        .sender-name {
+            font-size: 11px;
+            color: #777;
+            margin-bottom: -8px;
+            margin-left: 5px;
+            align-self: flex-start;
+        }
+
+        .message.user {
+            background-color: var(--primary-color);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        /* Eingabe-Bereich */
+        .chat-input-area {
+            padding: 15px;
+            background-color: white;
+            display: flex;
+            gap: 10px;
+            border-top: 1px solid #eee;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .chat-input-area button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .chat-input-area button:hover {
+            background-color: var(--secondary-color);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Inhalt nur für deine Vorschau -->
+    <div class="demo-bg">
+        <h1>Alpfee Apartments Lechtal</h1>
+        <p>Vorschau des KI-Urlaubsplaners unten rechts.</p>
+    </div>
+
+    <!-- Chat Aktivierungs-Button -->
+    <button id="chat-button" onclick="toggleChat()">💬</button>
+
+    <!-- Chat Fenster Struktur -->
+    <div id="chat-window">
+        <div class="chat-header">
+            <div>
+                <span>Alpi</span>
+                <span class="subtitle">Dein Lechtal-Urlaubsplaner</span>
+            </div>
+            <button class="close-btn" onclick="toggleChat()">×</button>
+        </div>
+        <div class="chat-messages" id="chat-messages">
+            <div class="sender-name">Alpi</div>
+            <div class="message bot">Griaß di! Ich bin Alpi, dein digitaler Concierge für die Alpfee Apartments. Wie kann ich dir bei deiner Urlaubsplanung im Lechtal helfen? 🏔️</div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="user-input" placeholder="Schreib Alpi eine Nachricht..." onkeypress="handleKeyPress(event)">
+            <button onclick="sendMessage()">Senden</button>
+        </div>
+    </div>
+
+    <!-- Die Logik und API-Anbindung -->
+    <script type="module">
+        import { GoogleGenerativeAI } from "@google/generative-ai";
+
+        // VÖLLIG KOSTENLOS: Setze hier zum Testen deinen Gemini API-Key ein
+        // Den Key holst du dir in 30 Sekunden gratis im Google AI Studio
+        const API_KEY = "AQ.Ab8RN6KWQrzddhI_LmeR_gFaDzfHx_DONBT1DVwYzM0ZWKhUOA"; 
+        
+        const ai = new GoogleGenerativeAI(API_KEY);
+        const model = ai.getGenerativeModel({ 
+            model: "gemini-2.5-flash", // Das schnellste und günstigste/freie Modell
+            systemInstruction: `Du bist Alpi, der digitale Concierge für die Alpfee Apartments im Lechtal. Deine Aufgabe ist es, potenziellen Gästen bei der Urlaubsplanung zu helfen und Fragen zur Region, Wanderwegen, Ausflügen und den Apartments zu beantworten. Antworte immer extrem herzlich, gastfreundlich und nutze zur Begrüßung gerne ein alpines „Griaß di!“. Sei hilfsbereit, schwärme dezent von der Gemütlichkeit unserer Apartments und verweise bei Buchungsabsichten oder Preisanfragen immer charmant auf unsere Buchungsseite alpfee.at/buchen.`
+        });
+
+        // Chat-Verlauf im Speicher halten für echten Dialog
+        const chatSession = model.startChat({
+            history: []
+        });
+
+        function scrollToBottom() {
+            const messagesContainer = document.getElementById('chat-messages');
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        window.sendMessage = async function() {
+            const inputField = document.getElementById('user-input');
+            const messageText = inputField.value.trim();
+            if (!messageText) return;
+
+            // User-Nachricht im UI anzeigen
+            appendMessage(messageText, 'user');
+            inputField.value = '';
+
+            // "Schreibt..." Platzhalter anzeigen
+            const loadingElement = appendMessage('Alpi überlegt...', 'bot');
+
+            try {
+                // Nachricht an die kostenlose Gemini API senden
+                const result = await chatSession.sendMessage(messageText);
+                const botResponse = result.response.text();
+                
+                // Platzhalter durch echte Antwort ersetzen
+                loadingElement.innerText = botResponse;
+                scrollToBottom();
+            } catch (error) {
+                console.error(error);
+                loadingElement.innerText = "Ups, da hat der Bergwind wohl die Verbindung gestört. Probier es nochmal! 🏔️";
+                scrollToBottom();
+            }
+        }
+
+        window.handleKeyPress = function(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function appendMessage(text, sender) {
+            const messagesContainer = document.getElementById('chat-messages');
+            
+            if (sender === 'bot') {
+                const nameLabel = document.createElement('div');
+                nameLabel.classList.add('sender-name');
+                nameLabel.innerText = 'Alpi';
+                messagesContainer.appendChild(nameLabel);
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', sender);
+            messageDiv.innerText = text;
+            messagesContainer.appendChild(messageDiv);
+            scrollToBottom();
+            return messageDiv;
+        }
+
+        window.toggleChat = function() {
+            const chatWindow = document.getElementById('chat-window');
+            if (chatWindow.style.display === 'none' || !chatWindow.style.display) {
+                chatWindow.style.display = 'flex';
+            } else {
+                chatWindow.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
